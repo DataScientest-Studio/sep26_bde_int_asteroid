@@ -26,7 +26,7 @@ load_dotenv()
 EMAIL = os.environ["JPL_CONTACT_EMAIL"]
 RAW_DIR = Path(os.environ["RAW_DATA_DIR"])
 
-USER = f"Project: Asteroid-risk-tracker, Version: 0.1, Contact: ({EMAIL})"
+USER = f"Project: Asteroid-risk-tracker, Version: 1.0, Contact: ({EMAIL})"
 
 END_POINTS = [
             ("sentry_s", "https://ssd-api.jpl.nasa.gov/sentry.api", {}, "daily"),
@@ -79,5 +79,8 @@ if __name__ == "__main__":
             continue
         if only is not None and name != only:
             continue
-        fetch(name, url, params)
+        try:
+            fetch(name, url, params)
+        except Exception as error:
+            print(f"FAILED {name}: {error}")
         time.sleep(3)

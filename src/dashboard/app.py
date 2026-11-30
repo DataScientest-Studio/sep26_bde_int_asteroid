@@ -108,6 +108,15 @@ def show(rows, **kwargs):
     return st.dataframe(df.rename(columns=LABELS),
                         use_container_width=True, **kwargs)
 
+def as_percent(p):
+    if p is None:
+        return "n/a"
+    if p > 0.999:
+        return ">99.9%"
+    if p < 0.001:
+        return "<0.1%"
+    return "{:.1%}".format(p)
+
 PAGES = ["Overview", "Risk list", "What changed?", "Observation gaps",
          "Close approaches", "Size distribution", "Object lookup",
          "Prediction", "Does the model work?", "Data quality"]
@@ -262,11 +271,15 @@ elif page == "Prediction":
     if q:
         d = get("/predict/" + q)
         if d is None:
-            st.warning("No prediction for '%s'. Either it has never been on "
-                       "the risk list, or the model is not loaded." % q)
+            h = get("/health")
+            if h is not None and not h["model_loaded"]:
+                st.error("The model is not loaded. Check the API logs.")
+            else:
+                st.warning("'%s' has never been on the Sentry risk list "
+                           "in the collected snapshots." % q)
         else:
             st.metric("Probability of being cleared",
-                      "{:.1%}".format(d["probability_removed"]))
+                      as_percent(d["probability_removed"]))
             st.caption("Already removed: %s" % d["already_removed"])
 
     st.divider()

@@ -144,20 +144,18 @@ def object_orbit(designation: str, limit: int = Query(50, ge=1, le=500)):
 
 
 @router.get("/predict/{designation}")
-def predict_object(designation: str):
-    # Probability that this object's impact risk gets ruled out.
+def predict_object(designation):
     need_model()
-
     spkid = analytics.resolve(designation)
     if spkid is None:
-        raise HTTPException(404, "no object matches '%s'" % designation)
-
+        raise HTTPException(
+            status_code=404,
+            detail="'%s' has never been on the Sentry list in the collected snapshots" % designation)
     result = predict.predict_one(spkid)
     if result is None:
         raise HTTPException(
-            404,
-            "'%s' resolved to %d but has never been on the risk list, "
-            "so there is nothing to predict" % (designation, spkid))
+            status_code=404,
+            detail="'%s' resolved but has no feature row" % designation)
     return result
 
 

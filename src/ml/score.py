@@ -34,8 +34,7 @@ def main():
     rows.to_sql("ml_predictions", engine, if_exists="append", index=False)
 
     print("Scored %d listed objects on %s" % (len(rows), today))
-    print("Highest: %.4f   Lowest: %.4f" % (rows["probability_removed"].max(), rows["probability_removed"].min()))
-
+    print("Highest: %.6f   Lowest: %.6f" % (rows["probability_removed"].max(), rows["probability_removed"].min()))
 
 if __name__ == "__main__":
     main()

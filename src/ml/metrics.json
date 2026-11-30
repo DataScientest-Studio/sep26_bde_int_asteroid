@@ -1,18 +1,18 @@
 {
   "model": "LogisticRegression on log1p + scaled features",
   "question": "will an object on the Sentry risk list be removed?",
-  "accuracy_test": 0.8041,
-  "roc_auc_test": 0.8837,
-  "pr_auc_test": 0.9208,
-  "pr_auc_majority_baseline": 0.5571,
+  "accuracy_test": 0.8102,
+  "roc_auc_test": 0.8887,
+  "pr_auc_test": 0.9216,
+  "pr_auc_majority_baseline": 0.5565,
   "pr_auc_by_feature_group": {
-    "orbital_only": 0.8971,
-    "observational_only": 0.8571,
-    "both": 0.9208
+    "orbital_only": 0.8891,
+    "observational_only": 0.8603,
+    "both": 0.9216
   },
-  "n_rows": 5080,
-  "n_removed": 2828,
+  "n_rows": 5083,
+  "n_removed": 2829,
   "n_features": 26,
-  "trained_at": "2026-11-24T10:33:02Z",
+  "trained_at": "2026-11-30T09:22:17Z",
   "sklearn_version": "1.9.1"
 }
