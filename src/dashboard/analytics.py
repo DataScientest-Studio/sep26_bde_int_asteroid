@@ -630,6 +630,103 @@ def prediction_outcomes():
                  "run for several weeks"),
     }
 
+#---------------------
+# Random object orbit
+#---------------------
+
+def random_object():
+    """
+    One spkid chosen at random from the objects that have more than one
+    orbit solution. Objects with a single solution have no history to
+    show, so they are excluded.
+    """
+    sql = """
+        select spkid
+        from orbit
+        group by spkid
+        having count(*) > 1
+        order by random()
+        limit 1
+    """
+    df = run(sql)
+    if len(df) == 0:
+        return None
+    return int(df["spkid"].iloc[0])
+
+
+def object_history(spkid):
+    """
+    Everything the trajectory page needs for one object: its identity,
+    every orbit solution with its validity interval, the risk series,
+    the removal record if there is one, and any logged predictions.
+
+    spkid is cast to int before being put into the SQL, so there is
+    nothing a caller can inject through it.
+    """
+    spkid = int(spkid)
+
+    obj = run("""
+        select spkid, pdes, full_name, class, is_comet,
+               h, diameter, albedo, first_seen, last_seen
+        from object_dimension
+        where spkid = %d
+    """ % spkid)
+
+    if len(obj) == 0:
+        return None
+
+    solutions = run("""
+        select orbit_id_num, valid_from, valid_to, is_current,
+               a, e, i, om, w, q, moid,
+               condition_code, sigma_a, sigma_e,
+               n_obs_used, data_arc, last_obs
+        from orbit
+        where spkid = %d
+        order by valid_from
+    """ % spkid)
+
+    risk = run("""
+        select fetched, ip, ps_cum, ps_max, n_imp
+        from sentry_risk
+        where spkid = %d
+        order by fetched
+    """ % spkid)
+
+    removal = run("""
+        select des, removed, first_listed
+        from risk_removal
+        where spkid = %d
+    """ % spkid)
+
+    predictions = run("""
+        select scored_on, probability_removed
+        from ml_predictions
+        where spkid = %d
+        order by scored_on
+    """ % spkid)
+
+    # The orbit solution that was current at the moment of removal.
+    # This is the temporal join the SCD2 design exists for: is_current
+    # would give today's solution, which is the wrong answer.
+    at_removal = run("""
+        select o.orbit_id_num, o.condition_code, o.moid
+        from risk_removal r
+        join orbit o
+          on o.spkid = r.spkid
+         and o.valid_from <= r.removed
+         and (o.valid_to is null or r.removed < o.valid_to)
+        where r.spkid = %d
+    """ % spkid)
+
+    return {
+        "object": to_records(obj)[0],
+        "solutions": to_records(solutions),
+        "risk": to_records(risk),
+        "removal": to_records(removal)[0] if len(removal) else None,
+        "predictions": to_records(predictions),
+        "solution_at_removal": to_records(at_removal)[0] if len(at_removal) else None,
+    }
+
 if __name__ == "__main__":
     import json
 

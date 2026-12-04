@@ -4,9 +4,13 @@ This keeps the database credentials server-side and makes the frontend replaceab
 """
 
 import os
+import math
+import numpy as np
 import pandas as pd
 import requests
 import streamlit as st
+import matplotlib.pyplot as plt
+
 
 API = os.getenv("API_URL", "http://localhost:8000")
 st.set_page_config(page_title="Asteroid Risk Tracker", layout="wide")
@@ -117,9 +121,137 @@ def as_percent(p):
         return "<0.1%"
     return "{:.1%}".format(p)
 
+# Visualize orbit
+
+def orbit_xy(a, e, i_deg, om_deg, w_deg, points=400):
+    """
+    Ecliptic x and y of one orbit, in astronomical units.
+
+    The ellipse is built in the orbital plane from the semi-major axis
+    and eccentricity, then rotated into ecliptic coordinates by the
+    argument of perihelion, the inclination and the longitude of the
+    ascending node, in that order. The z component is dropped, so this
+    is the orbit seen from above the ecliptic.
+    """
+    i = math.radians(i_deg)
+    om = math.radians(om_deg)
+    w = math.radians(w_deg)
+
+    nu = np.linspace(0, 2 * math.pi, points)
+    r = a * (1 - e * e) / (1 + e * np.cos(nu))
+
+    xp = r * np.cos(nu)
+    yp = r * np.sin(nu)
+
+    x1 = xp * math.cos(w) - yp * math.sin(w)
+    y1 = xp * math.sin(w) + yp * math.cos(w)
+
+    y2 = y1 * math.cos(i)
+
+    x = x1 * math.cos(om) - y2 * math.sin(om)
+    y = x1 * math.sin(om) + y2 * math.cos(om)
+    return x, y
+
+
+def draw_orbit(sol, name):
+    """The object's orbit with Earth's for scale."""
+    fig, ax = plt.subplots(figsize=(5.5, 5.5))
+
+    ex, ey = orbit_xy(1.0, 0.0167, 0.0, 0.0, 0.0)
+    ax.plot(ex, ey, color="tab:green", linewidth=1.2, label="Earth")
+
+    ax.plot(0, 0, marker="o", color="orange", markersize=9)
+
+    x, y = orbit_xy(sol["a"], sol["e"], sol["i"], sol["om"], sol["w"])
+    ax.plot(x, y, color="tab:blue", linewidth=1.4, label=name)
+
+    ax.set_aspect("equal")
+    ax.set_xlabel("x (au)")
+    ax.set_ylabel("y (au)")
+    ax.legend(loc="upper right", fontsize=8)
+    ax.grid(alpha=0.25)
+    return fig
+
+
+# ---------------------------------------------------------------------
+#  Page
+# ---------------------------------------------------------------------
+
+def page_trajectory():
+    st.header("One object through time")
+    st.caption("How an orbit became better known, and what the risk "
+               "assessment and the model said while it did.")
+
+    if st.button("Pick a random object"):
+        picked = get("/random-object")
+        if picked is None:
+            st.error("No object has more than one orbit solution yet.")
+            return
+        st.session_state["traj_spkid"] = picked["spkid"]
+
+    spkid = st.session_state.get("traj_spkid")
+    if spkid is None:
+        st.info("Press the button to choose an object.")
+        return
+
+    d = get("/object/%s/history" % spkid)
+    if d is None:
+        st.error("No history for spkid %s." % spkid)
+        return
+
+    obj = d["object"]
+    solutions = d["solutions"]
+    removal = d["removal"]
+    predictions = d["predictions"]
+
+    st.subheader(obj["full_name"] or obj["pdes"])
+
+    a, b, c, e = st.columns(4)
+    a.metric("Class", obj["class"])
+    b.metric("Orbit solutions", len(solutions))
+    c.metric("Absolute magnitude",
+             "n/a" if obj["h"] is None else round(obj["h"], 2))
+    e.metric("Removed from list", "yes" if removal else "no")
+
+    left, right = st.columns([1, 1.3])
+
+    with left:
+        current = [s for s in solutions if s["is_current"]]
+        sol = current[0] if current else solutions[-1]
+        st.pyplot(draw_orbit(sol, obj["pdes"]))
+        st.caption("Drawn from the current solution. Successive "
+                   "solutions differ in the fourth decimal place or "
+                   "beyond, so they are indistinguishable at this "
+                   "scale; the panel on the right is where the "
+                   "refinement is visible.")
+
+    if removal is not None:
+        at = d["solution_at_removal"]
+        if at is not None:
+            st.success(
+                "Removed on %s, while orbit solution %s was current "
+                "(condition code %s, moid %.4f au)."
+                % (removal["removed"][:10], at["orbit_id_num"],
+                   at["condition_code"], at["moid"]))
+        else:
+            st.warning(
+                "Removed on %s, which is before the first collected "
+                "snapshot, so no stored orbit solution was current at "
+                "that moment."
+                % removal["removed"][:10])
+
+    if predictions:
+        st.subheader("What the model said")
+        p = pd.DataFrame(predictions)
+        p["probability_removed"] = p["probability_removed"].map(as_percent)
+        st.dataframe(p, use_container_width=True)
+    else:
+        st.info("This object has not been scored. Only objects "
+                "currently on the risk list are scored.")
+        
 PAGES = ["Overview", "Risk list", "What changed?", "Observation gaps",
          "Close approaches", "Size distribution", "Object lookup",
-         "Prediction", "Does the model work?", "Data quality"]
+         "Prediction", "Does the model work?", "Data quality", "One object through time"]
 
 page = st.sidebar.radio("Page", PAGES)
 
@@ -346,3 +478,6 @@ elif page == "Data quality":
     a.json(d["object_nulls_pct"])
     b.json(d["orbit_nulls_pct"])
     st.info(d["note"])
+
+elif page == "One object through time":     
+    page_trajectory()

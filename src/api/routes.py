@@ -182,3 +182,25 @@ def model_history():
 def model_validation():
     # Predictions recorded before the outcome, against what happened.
     return analytics.prediction_outcomes()
+
+
+@router.get("/random-object")
+def pick_random_object():
+    """An spkid with more than one orbit solution, chosen at random."""
+    spkid = analytics.random_object()
+    if spkid is None:
+        raise HTTPException(
+            status_code=404,
+            detail="no object has more than one orbit solution yet")
+    return {"spkid": spkid}
+
+
+@router.get("/object/{spkid}/history")
+def object_history(spkid):
+    """Orbit solutions, risk series, removal and predictions."""
+    data = analytics.object_history(spkid)
+    if data is None:
+        raise HTTPException(
+            status_code=404,
+            detail="spkid %s is not in the dataset" % spkid)
+    return data

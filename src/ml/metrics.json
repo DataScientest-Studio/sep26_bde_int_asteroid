@@ -3,16 +3,16 @@
   "question": "will an object on the Sentry risk list be removed?",
   "accuracy_test": 0.8151,
   "roc_auc_test": 0.8779,
-  "pr_auc_test": 0.9096,
+  "pr_auc_test": 0.9095,
   "pr_auc_majority_baseline": 0.5565,
   "pr_auc_by_feature_group": {
     "orbital_only": 0.8744,
     "observational_only": 0.8627,
-    "both": 0.9096
+    "both": 0.9095
   },
   "n_rows": 5083,
   "n_removed": 2830,
   "n_features": 26,
-  "trained_at": "2026-12-02T08:31:51Z",
+  "trained_at": "2026-12-04T12:06:55Z",
   "sklearn_version": "1.9.1"
 }
