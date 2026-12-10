@@ -13,7 +13,7 @@ import matplotlib.pyplot as plt
 
 
 API = os.getenv("API_URL", "http://localhost:8000")
-st.set_page_config(page_title="Asteroid Risk Tracker", layout="wide")
+st.set_page_config(page_title="Asteroid Close Approach and Collision Risk Tracker", layout="wide")
 
 @st.cache_data(ttl=300)
 def get(path, **params):
@@ -70,6 +70,7 @@ LABELS = {
     "epoch": "Reference date", "orbit_id_num": "Solution",
     "valid_from": "In use from", "valid_to": "In use until",
     "is_current": "Current", "pha": "Potentially hazardous",
+    "sigma_a": "Orbit size uncertainty", "sigma_e": "Eccentricity uncertainty",
 
     # approaches
     "approach_date": "Date", "dist": "Distance (AU)",
@@ -219,12 +220,36 @@ def page_trajectory():
         current = [s for s in solutions if s["is_current"]]
         sol = current[0] if current else solutions[-1]
         st.pyplot(draw_orbit(sol, obj["pdes"]))
-        st.caption("Drawn from the current solution. Successive "
+        st.caption("Orbit drawn from the current solution. Successive "
                    "solutions differ in the fourth decimal place or "
                    "beyond, so they are indistinguishable at this "
-                   "scale; the panel on the right is where the "
+                   "scale. The panel on the right is where the "
                    "refinement is visible.")
-
+    with right:
+        st.markdown("**How the orbit became better known**")
+        table = []
+        for s in solutions:
+            if str(s["valid_from"])[:4] == "1900":
+                came_into_use = "before collection"
+            else:
+                came_into_use = str(s["valid_from"])[:10]
+            table.append({
+                "orbit_id_num": s["orbit_id_num"],
+                "valid_from": came_into_use,
+                "condition_code": s["condition_code"],
+                "n_obs_used": s["n_obs_used"],
+                "data_arc": s["data_arc"],
+                "sigma_a": s["sigma_a"],
+                "sigma_e": s["sigma_e"],
+                "moid": s["moid"],
+            })
+        show(table, hide_index=True)
+        st.caption("One row per orbit solution, oldest first. The "
+                    "uncertainties shrink as observations accumulate - "
+                    "that is what eventually clears an object from the "
+                    "risk list. This is NOT and it is visible in the ellipse.") 
+        st.line_chart(pd.DataFrame(table).set_index("orbit_id_num")["sigma_a"])  
+        
     if removal is not None:
         at = d["solution_at_removal"]
         if at is not None:
@@ -263,7 +288,7 @@ st.sidebar.caption("Model: %s" % ("loaded" if health["model_loaded"] else "not a
 # Overview 
 
 if page == "Overview":
-    st.title("Asteroid Risk Tracker")
+    st.title("Asteroid Close Approach and Collision Risk Tracker")
     st.caption("Data from NASA/JPL, with the day-by-day history of the Sentry risk list reconstructed from daily snapshots.")
 
     d = get("/stats/overview")
