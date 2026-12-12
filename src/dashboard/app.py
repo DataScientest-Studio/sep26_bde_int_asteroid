@@ -244,10 +244,10 @@ def page_trajectory():
                 "moid": s["moid"],
             })
         show(table, hide_index=True)
-        st.caption("One row per orbit solution, oldest first. The "
-                    "uncertainties shrink as observations accumulate - "
+        st.caption("One row per orbit solution, oldest first. "
+                    "The uncertainties shrink as observations accumulate - "
                     "that is what eventually clears an object from the "
-                    "risk list. This is NOT and it is visible in the ellipse.") 
+                    "risk list. This is NOT visible in the ellipse.") 
         st.line_chart(pd.DataFrame(table).set_index("orbit_id_num")["sigma_a"])  
         
     if removal is not None:
