@@ -1,4 +1,4 @@
-Asteroid Risk Tracker
+Asteroid Close Approach and Collision Risk Tracker
 ==============================
 
 NASA/JPL keeps track of every known asteroid and works out which ones will pass close to Earth. It also keeps a "risk list" of objects with some chance of hitting Earth. As telescopes gather more observations of an asteroid, its orbit is calculated more precisely, so objects get added to the risk list and, get removed from it once the uncertainty shrinks. JPL's website shows only today's situation. There is no public record of how the risk list changed day by day. If an object was on the list last month and is gone now, that story isn't stored anywhere.
